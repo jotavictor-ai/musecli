@@ -1,5 +1,4 @@
 import argparse
-import fcntl
 import hashlib
 import json
 import os
@@ -10,6 +9,7 @@ from contextlib import ExitStack
 from pathlib import Path
 from subprocess import SubprocessError
 
+import portalocker
 from playwright.sync_api import Error as BrowserError
 
 from .queueweb import check, fetch, media, save, start
@@ -19,6 +19,10 @@ from .web import BASE, Web
 def valid(v):
     if not isinstance(v, str) or not re.fullmatch("[A-Za-z0-9][A-Za-z0-9_-]{0,63}", v):
         raise ValueError("ID inválido")
+    if v.upper() in {"CON", "NUL", "AUX", "PRN"} or re.fullmatch(
+        r"(COM|LPT)[1-9]", v.upper()
+    ):
+        raise ValueError("Nome reservado")
     return v
 
 
@@ -38,14 +42,29 @@ def validate(spec):
         kind = s["type"]
         prompt = s["prompt"]
         if (
-            name in ids
+            name.casefold() in ids
             or kind not in ["image", "video"]
             or not isinstance(prompt, str)
             or not 1 <= len(prompt.strip()) <= 2000
         ):
             raise ValueError("Cena inválida ou repetida: " + name)
-        ids.add(name)
+        ids.add(name.casefold())
         allowed = {"id", "prompt", "type"}
+        if "ref" in s:
+            ref = s["ref"]
+            if (
+                "from" in s
+                or not isinstance(ref, str)
+                or not re.fullmatch(
+                    r"[A-Za-z0-9_-][A-Za-z0-9_.-]{0,120}\.(png|jpe?g|webp)",
+                    ref,
+                    re.IGNORECASE,
+                )
+            ):
+                raise ValueError(
+                    "ref: use um arquivo de imagem local, sem caminho nem from"
+                )
+            allowed.add("ref")
         if kind == "image":
             photos.add(name)
         else:
@@ -88,7 +107,7 @@ def main():
         prog="musecli",
         description="Muse Web, fila vertical em conversas secundárias. Entrada JSON via stdin para plan e batch.",
     )
-    a.add_argument("--version", action="version", version="musecli 0.1.1")
+    a.add_argument("--version", action="version", version="musecli 0.2.0")
     a.add_argument(
         "--profile", help="Perfil local separado, por exemplo pessoal ou trabalho"
     )
@@ -100,7 +119,22 @@ def main():
         "--limit", type=int, default=1, help="Máximo de novos pedidos nesta execução"
     )
     a.add_argument("--wait", type=int, default=300)
+    a.add_argument("--file", type=Path, help="Read JSON from a file instead of stdin")
+    a.add_argument(
+        "--ref-dir",
+        type=Path,
+        help="Explicitly allow local image uploads from this folder",
+    )
+    a.add_argument(
+        "--parallel",
+        type=int,
+        choices=(1, 2),
+        default=1,
+        help="Maximum outstanding independent requests",
+    )
     args = a.parse_args()
+    if args.ref_dir:
+        args.ref_dir = args.ref_dir.resolve(strict=True)
     job = spec = None
     cmd = args.cmd
     if args.profile is not None:
@@ -112,7 +146,11 @@ def main():
     if not 1 <= args.limit <= 50 or not 1 <= args.wait <= 600:
         raise ValueError("Limite ou espera inválidos")
     if cmd in ("batch", "plan"):
-        spec = validate(json.load(sys.stdin))
+        spec = validate(
+            json.loads(args.file.read_text(encoding="utf-8"))
+            if args.file
+            else json.loads(sys.stdin.buffer.read().decode("utf-8"))
+        )
         job = spec["name"]
         if cmd == "plan":
             print(
@@ -141,7 +179,9 @@ def main():
     for folder in [*folders, home / "jobs", home / "profile"]:
         folder.mkdir(mode=0o700, parents=True, exist_ok=True)
         info = folder.stat()
-        if folder.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+        if folder.is_symlink() or (
+            os.name != "nt" and (info.st_uid != os.getuid() or info.st_mode & 0o077)
+        ):
             raise ValueError(
                 "Escolha um MUSECLI_HOME privado, do seu usuário e com permissão 700"
             )
@@ -151,7 +191,7 @@ def main():
 
 
 def run_locked(lock, cmd, args, job, spec):
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    portalocker.lock(lock, portalocker.LOCK_EX | portalocker.LOCK_NB)
     if cmd == "login":
         if not sys.stdin.isatty():
             raise ValueError(
@@ -186,7 +226,33 @@ def run_locked(lock, cmd, args, job, spec):
         return
     if not all(shutil.which(k) for k in ("ffmpeg", "ffprobe")):
         raise RuntimeError("Instale FFmpeg e ffprobe antes de gerar")
+    refs = {}
+    for shot in x["spec"]["shots"]:
+        if cmd != "fetch" and "ref" in shot and shot["id"] not in x["items"]:
+            if not args.ref_dir:
+                raise ValueError(
+                    "Indique --ref-dir para autorizar o envio de referências"
+                )
+            pic = args.ref_dir / shot["ref"]
+            if pic.is_symlink() or not pic.is_file() or pic.stat().st_size > 20_000_000:
+                raise ValueError("Referência ausente, link ou tamanho acima de 20 MB")
+            with pic.open("rb") as stream:
+                head = stream.read(12)
+            if not (
+                head.startswith((b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff"))
+                or (head[:4] == b"RIFF" and head[8:] == b"WEBP")
+            ):
+                raise ValueError("Imagem inválida")
+            refs[shot["id"]] = pic
     with ExitStack() as stack:
+        pending = []
+
+        def drain():
+            while pending:
+                shot = pending.pop(0)
+                x["thread"] = x["items"][shot["id"]]["thread"]
+                fetch(w, shot, f, x, args.wait)
+
         w = None
         sent = 0
         for s in x["spec"]["shots"]:
@@ -223,6 +289,7 @@ def run_locked(lock, cmd, args, job, spec):
             if not row:
                 x.pop("thread", None)
                 if "from" in s:
+                    drain()
                     if not prev or prev["status"] != "validado":
                         raise RuntimeError("Referência não validada")
                     x["thread"] = prev["thread"]
@@ -233,18 +300,20 @@ def run_locked(lock, cmd, args, job, spec):
                         or not w.p.get_by_text(prev["message"], exact=False).count()
                     ):
                         raise RuntimeError("Conversa divergente")
-                start(w, s, f, x)
+                start(w, s, f, x, refs.get(i))
                 sent += 1
                 row = x["items"][i]
-            x["thread"] = row["thread"]
-            fetch(w, s, f, x, args.wait)
+            pending.append(s)
+            if len(pending) >= args.parallel:
+                drain()
+        drain()
     report(x)
 
 
 def entry():
     try:
         main()
-    except BlockingIOError:
+    except (BlockingIOError, portalocker.exceptions.LockException):
         sys.exit("Perfil ocupado, nenhum novo envio")
     except (
         EOFError,

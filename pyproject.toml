@@ -1,16 +1,23 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "musecli"
-version = "0.1.1"
+version = "0.2.0"
 description = "Fila de criação de mídia no Muse Web em conversas secundárias"
 readme = "README.md"
 requires-python = ">=3.10"
-dependencies = ["playwright>=1.50,<2"]
+dependencies = ["playwright>=1.50,<2", "portalocker>=3,<5"]
 
+license = "MIT"
+[project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
+[project.urls]
+Homepage = "https://jotavictor-ai.github.io/musecli/"
+Repository = "https://github.com/jotavictor-ai/musecli"
 [project.scripts]
+musecli-mcp = "musecli.server:main"
 musecli = "musecli.cli:entry"
 
 [tool.setuptools]

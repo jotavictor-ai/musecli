@@ -43,6 +43,24 @@ class Web:
         if p.url != BASE + path:
             raise RuntimeError("Não é a conversa secundária solicitada")
 
+    def attach(self, path, file):
+        p = self.p
+        if (
+            p.url != BASE + path
+            or self.box.input_value()
+            or p.locator('[aria-label="Remove attachment"]').count()
+        ):
+            raise RuntimeError("Compositor não vazio ou conversa divergente")
+        p.locator("input[type=file]").set_input_files(str(file))
+        p.get_by_alt_text(file.name, exact=True).wait_for(timeout=30000)
+        p.locator('[aria-label="Remove attachment"]').wait_for()
+        p.wait_for_timeout(1000)
+        if (
+            p.url != BASE + path
+            or p.locator('[aria-label="Remove attachment"]').count() != 1
+        ):
+            raise RuntimeError("Anexo não confirmado")
+
     def send(self, path, text):
         p = self.p
         if self.box.input_value():

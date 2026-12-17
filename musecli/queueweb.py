@@ -26,9 +26,11 @@ def message(s):
     )
 
 
-def start(w, s, f, x):
+def start(w, s, f, x, ref=None):
     path = x.get("thread", "/thread/new")
     w.open(path)
+    if ref:
+        w.attach(path, ref)
     msg = message(s)
     row = {"status": "incerto", "start": time.time(), "message": msg}
     x["items"][s["id"]] = row

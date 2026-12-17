@@ -44,7 +44,9 @@ class TestQueue(unittest.TestCase):
             self.assertIn("Projeto inexistente", r.stderr)
             folder = self.home / "profiles" / alias
             for name in ("profile", "jobs"):
-                self.assertEqual((folder / name).stat().st_mode & 0o777, 0o700)
+                self.assertTrue((folder / name).is_dir())
+                if os.name != "nt":
+                    self.assertEqual((folder / name).stat().st_mode & 0o777, 0o700)
         self.assertEqual(self.call("status", "estudio01").returncode, 0)
 
     def test_bad_profile(self):
@@ -54,9 +56,18 @@ class TestQueue(unittest.TestCase):
     def test_login_rejects_pipe(self):
         self.assertIn("interativo", self.call("login").stderr)
 
+    @unittest.skipIf(os.name == "nt", "Unix mode bits only")
     def test_shared_folder_blocked(self):
         self.home.chmod(0o755)
         self.assertIn("privado", self.call("status", "estudio01").stderr)
+
+    def test_reference_requires_consent(self):
+        self.s["shots"][0]["ref"] = "photo.png"
+        self.state({})
+        self.assertIn("--ref-dir", self.call("resume", "estudio01").stderr)
+
+    def test_file_plan(self):
+        self.assertEqual(self.call("plan", "--file", "examples/giz.json").returncode, 0)
 
     def test_plan(self):
         self.assertEqual(
