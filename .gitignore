@@ -9,6 +9,8 @@ build/
 .pytest_cache/
 jobs/
 profile/
+profiles/
+.musecli/
 state.json
 *.log
 *.webp

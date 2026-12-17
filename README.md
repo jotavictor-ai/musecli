@@ -2,15 +2,21 @@
 
 **Da primeira imagem ao clipe, sem perder a fila.** CLI independente para operar o Muse Web em conversas secundárias, salvar a mídia pelo menu **Save** e retomar uma produção por cena.
 
-`0.1.0 · experimental · Linux · Python 3.10+ · Chrome`
+`0.1.1 · experimental · Linux · Python 3.10+ · Chrome`
 
 Não é o Muse Code nem um produto oficial da Meta. Não requer chave de API. Depende da interface web em inglês, das permissões e da franquia da conta. Não garante gratuidade nem mede saldo. Não automatiza pagamentos ou publicação.
 
+## Sua conta, seu computador
+
+O projeto inclui apenas código e exemplos. Cada pessoa entra na **própria conta** em `https://muse.ai/` na janela do Chrome aberta pelo CLI. A sessão persiste no computador onde você executa o comando. Não envie senhas, códigos ou cookies ao mantenedor. Os pedidos vão ao Muse da sua conta, não a um servidor do projeto. É necessário que a sua conta já ofereça criação de mídia e conversas secundárias.
+
 ## Instalação
 
-Tenha Google Chrome, ambiente gráfico, FFmpeg e ffprobe disponíveis. No Ubuntu, instale `python3-venv` e `ffmpeg` se necessário. Na raiz do clone:
+Tenha Google Chrome, ambiente gráfico, FFmpeg e ffprobe disponíveis. No Ubuntu, instale `python3-venv` e `ffmpeg` se necessário. Em um terminal do seu usuário, sem `sudo`:
 
 ```bash
+git clone https://github.com/jotavictor-ai/musecli.git
+cd musecli
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install .
@@ -24,6 +30,22 @@ O plano é local e não gera mídia. Para conectar, use uma conta autorizada em 
 musecli login  # entre na janela do Chrome e confirme no terminal
 musecli probe  # verifica a presença do compositor sem enviar mensagem
 ```
+
+Durante `musecli login`, conclua o login e a verificação na janela aberta, espere o chat carregar e só então pressione Enter **no terminal**. O `probe` confirma acesso ao chat, não a cota. Se a sessão expirar, faça login novamente. Para sair da conta, use a opção de saída do próprio Muse na janela de login.
+
+### Mais de uma conta no mesmo computador
+
+Use um nome diferente por conta e repita o mesmo `--profile` em cada comando. O nome é um apelido local, não valida a identidade da Meta. Confira a conta no navegador antes de enviar. Sem o argumento, usa-se o perfil padrão.
+
+```bash
+musecli login --profile pessoal
+musecli probe --profile pessoal
+musecli batch --profile pessoal --limit 1 < examples/giz.json
+musecli status --profile pessoal estudio01
+musecli resume --profile pessoal estudio01 --limit 1
+```
+
+Cada perfil nomeado tem seu próprio `profile/` e `jobs/` em `~/.local/share/musecli/profiles/<nome>/`. Para pessoas diferentes na mesma máquina, use usuários separados do sistema: apelidos separam filas, mas não impedem a leitura por quem tem acesso ao mesmo usuário. Não use diretório compartilhado. Um projeto executado em outro perfil pode gerar de novo. Use apenas arquivos JSON que você revisou, pois as instruções são enviadas ao agente da sua conta.
 
 ## Produção por cena
 

@@ -1,6 +1,7 @@
 import re
 from pathlib import Path
 
+from playwright.sync_api import TimeoutError as BrowserTimeout
 from playwright.sync_api import sync_playwright
 
 BASE = "https://muse.ai"
@@ -30,9 +31,14 @@ class Web:
             raise ValueError("Apenas conversas secundárias")
         p = self.p
         p.goto(BASE + path, wait_until="domcontentloaded", timeout=45000)
-        p.get_by_role("button", name="New side chat", exact=True).wait_for()
-        self.box = p.locator("textarea[aria-label=Message]:visible")
-        self.box.wait_for()
+        try:
+            p.get_by_role("button", name="New side chat", exact=True).wait_for()
+            self.box = p.locator("textarea[aria-label=Message]:visible")
+            self.box.wait_for()
+        except BrowserTimeout as exc:
+            raise RuntimeError(
+                "Sessão ou conversa secundária indisponível. Rode musecli login com o mesmo --profile e confira se a interface está em inglês."
+            ) from exc
         p.wait_for_timeout(1300)
         if p.url != BASE + path:
             raise RuntimeError("Não é a conversa secundária solicitada")

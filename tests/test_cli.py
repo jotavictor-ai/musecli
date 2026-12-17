@@ -19,6 +19,7 @@ class TestQueue(unittest.TestCase):
         self.s = json.loads(Path("examples/giz.json").read_text())
         self.folder = self.home / "jobs" / self.s["name"]
         self.folder.mkdir(parents=True)
+        self.folder.parent.chmod(0o700)
 
     def call(self, *args):
         return subprocess.run(
@@ -35,6 +36,27 @@ class TestQueue(unittest.TestCase):
         (self.folder / "state.json").write_text(
             json.dumps({"spec": self.s, "items": items})
         )
+
+    def test_isolation(self):
+        self.state({})
+        for alias in ["ana", "bia"]:
+            r = self.call("status", "estudio01", "--profile", alias)
+            self.assertIn("Projeto inexistente", r.stderr)
+            folder = self.home / "profiles" / alias
+            for name in ("profile", "jobs"):
+                self.assertEqual((folder / name).stat().st_mode & 0o777, 0o700)
+        self.assertEqual(self.call("status", "estudio01").returncode, 0)
+
+    def test_bad_profile(self):
+        for alias in ["../", "a/b", ".", ""]:
+            self.assertNotEqual(self.call("plan", "--profile", alias).returncode, 0)
+
+    def test_login_rejects_pipe(self):
+        self.assertIn("interativo", self.call("login").stderr)
+
+    def test_shared_folder_blocked(self):
+        self.home.chmod(0o755)
+        self.assertIn("privado", self.call("status", "estudio01").stderr)
 
     def test_plan(self):
         self.assertEqual(

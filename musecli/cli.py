@@ -88,7 +88,10 @@ def main():
         prog="musecli",
         description="Muse Web, fila vertical em conversas secundárias. Entrada JSON via stdin para plan e batch.",
     )
-    a.add_argument("--version", action="version", version="musecli 0.1.0")
+    a.add_argument("--version", action="version", version="musecli 0.1.1")
+    a.add_argument(
+        "--profile", help="Perfil local separado, por exemplo pessoal ou trabalho"
+    )
     a.add_argument(
         "cmd", choices=["login", "probe", "plan", "batch", "status", "resume", "fetch"]
     )
@@ -100,6 +103,12 @@ def main():
     args = a.parse_args()
     job = spec = None
     cmd = args.cmd
+    if args.profile is not None:
+        valid(args.profile)
+    if cmd in ("plan", "batch", "login", "probe") and args.job is not None:
+        raise ValueError(
+            "Argumento inesperado: use --profile NOME para escolher a conta local"
+        )
     if not 1 <= args.limit <= 50 or not 1 <= args.wait <= 600:
         raise ValueError("Limite ou espera inválidos")
     if cmd in ("batch", "plan"):
@@ -125,9 +134,18 @@ def main():
         .expanduser()
         .resolve()
     )
-    home.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folders = [home]
+    if args.profile is not None:
+        folders.extend([home / "profiles", home / "profiles" / args.profile])
+        home = folders[-1]
+    for folder in [*folders, home / "jobs", home / "profile"]:
+        folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+        info = folder.stat()
+        if folder.is_symlink() or info.st_uid != os.getuid() or info.st_mode & 0o077:
+            raise ValueError(
+                "Escolha um MUSECLI_HOME privado, do seu usuário e com permissão 700"
+            )
     os.chdir(home)
-    Path("jobs").mkdir(exist_ok=True)
     with open("jobs/.lock", "a") as lock:
         return run_locked(lock, cmd, args, job, spec)
 
@@ -135,8 +153,12 @@ def main():
 def run_locked(lock, cmd, args, job, spec):
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     if cmd == "login":
+        if not sys.stdin.isatty():
+            raise ValueError(
+                "Execute musecli login em um terminal interativo com tela gráfica"
+            )
         with Web() as w:
-            w.p.goto(BASE, wait_until="domcontentloaded")
+            w.p.goto(BASE, wait_until="domcontentloaded", timeout=45000)
             input("Entre pelo Chrome. Pressione Enter no terminal após concluir. ")
             w.open("/thread/new")
             print("Sessão confirmada.")
@@ -225,6 +247,7 @@ def entry():
     except BlockingIOError:
         sys.exit("Perfil ocupado, nenhum novo envio")
     except (
+        EOFError,
         OSError,
         RuntimeError,
         ValueError,
