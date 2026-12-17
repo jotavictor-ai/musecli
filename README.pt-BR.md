@@ -8,7 +8,12 @@
 
 `0.2.0 · experimental · Linux / macOS / Windows · Python 3.10+ · Chrome`
 
-Não é o Muse Code nem um produto oficial da Meta. Não requer chave de API. Depende da interface web em inglês, das permissões e da franquia da conta. Não garante gratuidade nem mede saldo. Não automatiza pagamentos ou publicação.
+Não é o Muse Code nem um produto oficial da Meta. Não requer chave de API. Requer a interface web em inglês. Não automatiza pagamentos nem publicações.
+
+> [!IMPORTANT]
+> **Geração em lote não significa geração ilimitada.** Seu plano no Muse define quais recursos você pode usar e quanto pode gerar. O MuseCLI não aumenta sua cota nem mostra quanto ainda resta.
+>
+> No nosso teste, o Muse informou que atingimos o limite semanal de vídeos, mas ainda conseguimos gerar imagens. Antes de iniciar um lote grande, confira seu plano no Muse e teste com uma única solicitação usando `--limit 1`.
 
 ## Sua conta, seu computador
 

@@ -6,7 +6,12 @@
 
 Give Muse Web a shot list. Get a folder of original images, clips and checksums. Each independent shot uses a side chat. Resume a queue without repeating verified requests.
 
-**Independent, experimental software.** Not affiliated with Meta or Muse Code. You need your own account with access to media generation and side chats. No API key or shared account. Your browser sends prompts and attachments to Muse. Account limits and terms apply. There is no quota meter or spending guarantee.
+**Independent, experimental software.** Not affiliated with Meta or Muse Code. You need your own account with access to media generation and side chats. No API key or shared account. Your browser sends prompts and attachments to Muse. Muse terms apply.
+
+> [!IMPORTANT]
+> **Batch generation is not unlimited generation.** Your Muse plan determines which features you can use and how much you can generate. MuseCLI cannot increase your quota or check how much remains.
+>
+> In our test, Muse reported a weekly video limit while image generation still worked. Before starting a large batch, check your plan in Muse and try one request with `--limit 1`.
 
 ## Installation
 
