@@ -1,89 +1,85 @@
+[![MuseCLI: From prompt to video, right in your terminal](docs/cover.jpg)](https://jotavictor-ai.github.io/musecli/)
+
 # MuseCLI
 
-**Da primeira imagem ao clipe, sem perder a fila.** CLI independente para operar o Muse Web em conversas secundárias, salvar a mídia pelo menu **Save** e retomar uma produção por cena.
+[Watch the demo](https://jotavictor-ai.github.io/musecli/) · [Português](README.pt-BR.md) · [MIT](LICENSE) · [Issues](https://github.com/jotavictor-ai/musecli/issues)
 
-`0.1.1 · experimental · Linux · Python 3.10+ · Chrome`
+Give Muse Web a shot list. Get a folder of original images, clips and checksums. Each independent shot uses a side chat. Resume a queue without repeating verified requests.
 
-Não é o Muse Code nem um produto oficial da Meta. Não requer chave de API. Depende da interface web em inglês, das permissões e da franquia da conta. Não garante gratuidade nem mede saldo. Não automatiza pagamentos ou publicação.
+**Independent, experimental software.** Not affiliated with Meta or Muse Code. You need your own account with access to media generation and side chats. No API key or shared account. Your browser sends prompts and attachments to Muse. Account limits and terms apply. There is no quota meter or spending guarantee.
 
-## Sua conta, seu computador
+## Installation
 
-O projeto inclui apenas código e exemplos. Cada pessoa entra na **própria conta** em `https://muse.ai/` na janela do Chrome aberta pelo CLI. A sessão persiste no computador onde você executa o comando. Não envie senhas, códigos ou cookies ao mantenedor. Os pedidos vão ao Muse da sua conta, não a um servidor do projeto. É necessário que a sua conta já ofereça criação de mídia e conversas secundárias.
+Use Python 3.10+, Git, **Google Chrome** with a graphical desktop, FFmpeg and ffprobe on PATH. Use the English Muse interface. From an activated virtual environment:
 
-## Instalação
+```bash
+python -m pip install git+https://github.com/jotavictor-ai/musecli.git@v0.2.0
+```
 
-Tenha Google Chrome, ambiente gráfico, FFmpeg e ffprobe disponíveis. No Ubuntu, instale `python3-venv` e `ffmpeg` se necessário. Em um terminal do seu usuário, sem `sudo`:
+Or clone for the included example:
 
 ```bash
 git clone https://github.com/jotavictor-ai/musecli.git
 cd musecli
-python3 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv
+# Linux or macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
 python -m pip install .
-musecli --version
-musecli plan < examples/giz.json
+musecli plan --file examples/giz.json
 ```
 
-O plano é local e não gera mídia. Para conectar, use uma conta autorizada em uma tela privada. Nunca envie credenciais ao terminal ou a um agente.
+Use `python3` or `py` to create the environment if needed. CLI and queue checks run on Linux, macOS and Windows. Live generation has been exercised on Linux, not every account, locale or OS.
+
+## First render
 
 ```bash
-musecli login  # entre na janela do Chrome e confirme no terminal
-musecli probe  # verifica a presença do compositor sem enviar mensagem
-```
-
-Durante `musecli login`, conclua o login e a verificação na janela aberta, espere o chat carregar e só então pressione Enter **no terminal**. O `probe` confirma acesso ao chat, não a cota. Se a sessão expirar, faça login novamente. Para sair da conta, use a opção de saída do próprio Muse na janela de login.
-
-### Mais de uma conta no mesmo computador
-
-Use um nome diferente por conta e repita o mesmo `--profile` em cada comando. O nome é um apelido local, não valida a identidade da Meta. Confira a conta no navegador antes de enviar. Sem o argumento, usa-se o perfil padrão.
-
-```bash
-musecli login --profile pessoal
-musecli probe --profile pessoal
-musecli batch --profile pessoal --limit 1 < examples/giz.json
-musecli status --profile pessoal estudio01
-musecli resume --profile pessoal estudio01 --limit 1
-```
-
-Cada perfil nomeado tem seu próprio `profile/` e `jobs/` em `~/.local/share/musecli/profiles/<nome>/`. Para pessoas diferentes na mesma máquina, use usuários separados do sistema: apelidos separam filas, mas não impedem a leitura por quem tem acesso ao mesmo usuário. Não use diretório compartilhado. Um projeto executado em outro perfil pode gerar de novo. Use apenas arquivos JSON que você revisou, pois as instruções são enviadas ao agente da sua conta.
-
-## Produção por cena
-
-Revise o JSON e os limites da sua conta. `batch` e `resume` enviam pedidos reais. O padrão é **um novo pedido por execução**. Um pedido ao agente não equivale a um teto de custo.
-
-```bash
-musecli batch --limit 1 < examples/giz.json
+musecli login
+musecli probe
+musecli batch --file examples/giz.json --limit 2
 musecli status estudio01
-musecli resume estudio01 --limit 1
-musecli fetch estudio01  # só recupera, sem novo pedido
 ```
+
+Sign in directly on **muse.ai** in the Chrome window. Wait for chat to load, then press Enter in the terminal. `probe` checks the composer without sending a prompt. `batch` and `resume` submit real requests. Review the file first. `--limit` defaults to one new request per run, not one billable generation.
+
+[![Example still](docs/still.jpg)](https://jotavictor-ai.github.io/musecli/)
+
+[View the four-second MP4 preview](docs/demo.mp4) · [Original shot list](examples/giz.json)
+
+The pilot produced a 1152 × 2048 WebP and a 704 × 1248 H.264 clip with audio. The request was for four seconds. Muse returned ten. The CLI kept the original and made a shorter local cut. This page shows a reduced, muted preview.
+
+## Your own project
+
+Save this as `shots.json`:
 
 ```json
-{
-  "name": "estudio01",
-  "shots": [
-    {"id":"foto", "type":"image", "prompt":"Kettlebell preto em contraluz âmbar, com a inscrição 24 KG."},
-    {"id":"clipe", "type":"video", "from":"foto", "seconds":4, "prompt":"Use a imagem anterior como primeiro quadro. Uma nuvem de magnésio cai sobre a alça."}
-  ]
-}
+{"name":"noir","shots":[
+  {"id":"key","type":"image","prompt":"A black perfume bottle on a mirror in amber light."},
+  {"id":"film","type":"video","from":"key","seconds":10,"prompt":"Animate the last image. A slow orbit, light moving through mist."}
+]}
 ```
 
-Use o mesmo JSON ao retomar. O bloco acima é uma versão curta, não substitua o exemplo depois de criar o projeto. Cada cena independente inicia uma conversa secundária. `from` reutiliza a conversa de uma imagem anterior para pedir um clipe; não é injeção determinística de pixels. Um clipe por foto. O agente pode reinterpretar o texto. Conversa separada não implica memória isolada.
+- `musecli plan --file shots.json` validates locally. Up to 50 shots, 2,000 characters each. Vertical 9:16. The model may reinterpret prompts.
+- `musecli batch --file shots.json --limit 2` runs the pair. `from` reuses the previous image chat, not a guaranteed first-frame lock. One child per image. Requested duration: 4 to 30 seconds. Short results stop the queue.
+- For local input, add `"ref":"bottle.png"` to a shot and pass `--ref-dir ./refs`. Only use files you can share. One PNG, JPEG or WebP up to 20 MB, no paths or symlinks. Do not mix `ref` and `from`. Repeat the flag when resuming pending uploads.
+- `--parallel 2 --limit 2` allows two independent requests in flight. Default is sequential. Dependent clips wait for the parent. This does not override quotas or guarantee faster service.
+- `musecli fetch noir` checks past requests without submitting new ones. `musecli resume noir` may send a pending request. Do not rename jobs to retry. If the result is ambiguous (`incerto`), inspect the side chat manually. A successful exit can include pending shots. Inspect `shots[].status`: `validado` means technically verified, not creatively approved.
 
-- Vertical 9:16. Até 50 cenas por arquivo, uma por vez. Essa é uma restrição do leitor, não um benchmark. Prompt de até 2.000 caracteres. IDs alfanuméricos com `-` ou `_`, começando por letra ou número.
-- `seconds`: pedido inteiro de 4 a 30 s, não garantia do modelo. Se vier mais longo, preservamos o original e geramos `.cut.mp4` com o início. Se vier mais curto, a fila para.
-- Saídas: `${MUSECLI_HOME:-$HOME/.local/share/musecli}/jobs/<name>/`. O perfil Chrome fica em `profile/` na mesma raiz. Mantenha a pasta privada, fora do Git. Nunca compartilhe perfil, estado, logs, links de sessão ou prompts privados.
-- `status` lê o estado local. Saída zero não garante lote completo: confira `shots[].status`. `validado` significa que o arquivo passou por checagens técnicas, não que a direção criativa foi aprovada.
-- `incerto`: o processo parou perto do envio. Confira o histórico manualmente. Não renomeie o projeto para tentar de novo. `enviado`: recupere com `fetch`. `baixado`: valide o arquivo. `--wait 300` controla a espera por mídia, não o tempo total do navegador.
+## Privacy and profiles
 
-## Evidência e limites
+Keep `~/.local/share/musecli/` private. Jobs live in `jobs/<name>` and the Chrome session lives under `profile/`. Override the root with `MUSECLI_HOME`. On Unix the directory must be owner-only (0700). On Windows use your private user folder. Use separate OS accounts for different people. Never commit or send profile folders, cookies, credentials, state files or private logs.
 
-O piloto que originou o projeto obteve uma foto WebP de 1152 × 2048 e um MP4 de 704 × 1248, 24 fps, com áudio. O pedido de 4 s retornou 10 s. É um teste de um par, não uma garantia de qualidade, velocidade ou custo. Sem envio de referência local, paralelismo, leitura de cota ou publicação automática nesta versão.
+For multiple accounts, use `--profile work` consistently on login, probe, batch, resume and status. Each alias has separate storage under `profiles/<alias>/`. Aliases are not identity checks. Check the account before submitting. The same job name under another profile can generate again.
 
-## Desenvolvimento
+## MCP
 
-```bash
-python -m unittest discover -s tests -v
+From the clone, run `python -m pip install ".[mcp]"`. Configure a local stdio client with the absolute path to the installed executable:
+
+```json
+{"mcpServers":{"musecli":{"command":"/absolute/path/to/musecli-mcp"}}}
 ```
 
-Os testes locais não fazem login nem geram mídia. Registre falhas sem anexar dados pessoais. Prioridades no [quadro de issues](https://github.com/jotavictor-ai/musecli/issues).
+Tools: `plan`, `status`, `probe`. Set `MUSECLI_PROFILE` to select a named account. `generate` is disabled unless the server starts with `MUSECLI_ALLOW_GENERATION=1`. Only enable it in a trusted client with per-request approval. One new request per call. No local uploads over MCP.
+
+## Development
+
+`python -m unittest discover -s tests -v` runs offline checks without a Muse login. Never paste personal information into an issue. The MIT license covers the software, not third-party services.
