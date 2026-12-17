@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "musecli"
+version = "0.1.0"
+description = "Fila de criação de mídia no Muse Web em conversas secundárias"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["playwright>=1.50,<2"]
+
+[project.scripts]
+musecli = "musecli.cli:entry"
+
+[tool.setuptools]
+packages = ["musecli"]
